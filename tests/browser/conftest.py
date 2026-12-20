@@ -38,5 +38,6 @@ def app_url(claude: ScriptedClaude) -> Iterator[str]:
     while not server.started:
         time.sleep(0.01)
     yield f"http://127.0.0.1:{port}"
+    claude.resume()  # so a paused reply can't hold the server open after a failed test
     server.should_exit = True
     thread.join()

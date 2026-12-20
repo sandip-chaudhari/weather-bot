@@ -1,7 +1,9 @@
 """Test doubles that stand in for Claude and Open-Meteo behind the chat endpoint."""
 
+import asyncio
 import copy
 import json
+import threading
 from collections.abc import AsyncIterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
@@ -78,6 +80,7 @@ class ScriptedClaude:
     """Makes the given rounds of tool calls, then replies with fixed text chunks.
 
     Every request is recorded in `requests`, so tests can see what reached Claude.
+    While `paused` is set, the reply stops after its first chunk until `resume()`.
     """
 
     def __init__(
@@ -89,6 +92,12 @@ class ScriptedClaude:
         self.chunks = list(chunks)
         self.tool_rounds = [list(calls) for calls in tool_rounds]
         self.requests: list[ClaudeRequest] = []
+        self.paused = False
+        self._resumed = threading.Event()
+
+    def resume(self) -> None:
+        """Let a paused reply finish streaming."""
+        self._resumed.set()
 
     async def stream(
         self, *, system: str, messages: list[MessageParam], tools: list[ToolParam]
@@ -107,7 +116,10 @@ class ScriptedClaude:
                 "tool_use",
             )
             return
-        for chunk in self.chunks:
+        for i, chunk in enumerate(self.chunks):
+            if i == 1 and self.paused:
+                # The app may run on another thread's event loop, so wait without blocking it.
+                await asyncio.to_thread(self._resumed.wait, 10)
             yield chunk
         yield _message([TextBlock(type="text", text="".join(self.chunks))], "end_turn")
 

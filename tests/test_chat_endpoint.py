@@ -181,3 +181,26 @@ def test_system_prompt_gives_claude_today_and_the_forecast_window() -> None:
     # Open-Meteo's 16 forecast days run from today through 4 January.
     assert "16 days" in system
     assert "Monday 4 January 2027" in system
+
+
+def test_earlier_turns_in_the_chat_reach_claude_in_order() -> None:
+    claude = ScriptedClaude(["Sunday looks dry too."])
+    client = make_client(claude)
+
+    response = client.post(
+        "/chat",
+        json={
+            "turns": [
+                {"role": "member", "text": "Will it rain in Pune on Saturday?"},
+                {"role": "bot", "text": "No rain in Pune, Maharashtra, India on Saturday."},
+                {"role": "member", "text": "And Sunday?"},
+            ]
+        },
+    )
+
+    assert response.status_code == 200
+    assert claude.requests[0].messages == [
+        {"role": "user", "content": "Will it rain in Pune on Saturday?"},
+        {"role": "assistant", "content": "No rain in Pune, Maharashtra, India on Saturday."},
+        {"role": "user", "content": "And Sunday?"},
+    ]
