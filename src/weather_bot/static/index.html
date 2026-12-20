@@ -5,7 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>weather-bot</title>
   <style>
-    body { font: 16px/1.5 system-ui, sans-serif; max-width: 40rem; margin: 2rem auto; padding: 0 1rem; }
+    html { min-height: 100%; background: #a9d4f5 url("/static/sky.svg") center / cover fixed no-repeat; }
+    body {
+      font: 16px/1.5 system-ui, sans-serif; max-width: 40rem; margin: 2rem auto; padding: 0.5rem 1.5rem 1.5rem;
+      background: rgba(255, 255, 255, 0.82); border-radius: 1rem; box-shadow: 0 8px 32px rgba(30, 70, 120, 0.18);
+      backdrop-filter: blur(6px);
+    }
+    @media (max-width: 42rem) { body { margin: 1rem; } }
     #chat { list-style: none; padding: 0; }
     #chat li { margin: 0.5rem 0; padding: 0.5rem 0.75rem; border-radius: 0.5rem; white-space: pre-wrap; }
     #chat li.member { background: #e8f0fe; margin-left: 3rem; }

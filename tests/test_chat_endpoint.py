@@ -274,3 +274,14 @@ def test_claude_failure_mid_answer_ends_the_stream_with_an_error_event() -> None
     events = ask(make_client(claude), "Will it rain tomorrow?")
 
     assert [name for name, _ in events] == ["delta", "error"]
+
+
+def test_page_background_image_is_served() -> None:
+    client = make_client(ScriptedClaude())
+
+    page = client.get("/")
+    image = client.get("/static/sky.svg")
+
+    assert "/static/sky.svg" in page.text
+    assert image.status_code == 200
+    assert image.headers["content-type"].startswith("image/svg+xml")

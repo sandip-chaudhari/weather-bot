@@ -1,5 +1,9 @@
 # weather-bot
 
+<p align="center">
+  <img src="src/weather_bot/static/sky.svg" alt="A sunny sky with soft clouds over green hills" width="400">
+</p>
+
 A chat page where a small group asks weather questions in plain words and Claude answers. It runs only on the owner's laptop (see `docs/adr/0001-localhost-only-no-auth.md`).
 
 ## Set up

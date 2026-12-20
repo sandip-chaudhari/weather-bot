@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice" role="img" aria-label="A sunny sky with soft clouds over green hills">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#5fa8e8"/>
+      <stop offset="0.55" stop-color="#a9d4f5"/>
+      <stop offset="1" stop-color="#e6f3fc"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#fff6c8" stop-opacity="0.95"/>
+      <stop offset="0.35" stop-color="#ffe58a" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#ffe58a" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="hillBack" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#9fcf9a"/>
+      <stop offset="1" stop-color="#7fb97c"/>
+    </linearGradient>
+    <linearGradient id="hillFront" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7ab872"/>
+      <stop offset="1" stop-color="#5a9a55"/>
+    </linearGradient>
+    <filter id="soft" x="-20%" y="-50%" width="140%" height="200%">
+      <feGaussianBlur stdDeviation="6"/>
+    </filter>
+    <g id="cloud">
+      <ellipse cx="0" cy="40" rx="150" ry="38"/>
+      <circle cx="-70" cy="20" r="48"/>
+      <circle cx="0" cy="0" r="68"/>
+      <circle cx="75" cy="18" r="52"/>
+    </g>
+  </defs>
+
+  <rect width="1600" height="1000" fill="url(#sky)"/>
+
+  <!-- Sun -->
+  <circle cx="1290" cy="200" r="260" fill="url(#glow)"/>
+  <circle cx="1290" cy="200" r="92" fill="#ffd95a"/>
+  <circle cx="1290" cy="200" r="78" fill="#ffe680"/>
+
+  <!-- Clouds -->
+  <g fill="#ffffff" filter="url(#soft)">
+    <use href="#cloud" transform="translate(300 190) scale(1.1)" opacity="0.92"/>
+    <use href="#cloud" transform="translate(820 320) scale(0.8)" opacity="0.85"/>
+    <use href="#cloud" transform="translate(1120 300) scale(0.9)" opacity="0.9"/>
+    <use href="#cloud" transform="translate(560 470) scale(0.6)" opacity="0.75"/>
+    <use href="#cloud" transform="translate(130 520) scale(0.7)" opacity="0.7"/>
+    <use href="#cloud" transform="translate(1450 520) scale(0.65)" opacity="0.7"/>
+  </g>
+
+  <!-- Hills -->
+  <path d="M0 800 C 250 700, 480 720, 700 780 S 1150 700, 1600 760 L 1600 1000 L 0 1000 Z" fill="url(#hillBack)"/>
+  <path d="M0 880 C 300 800, 600 840, 850 880 S 1350 830, 1600 870 L 1600 1000 L 0 1000 Z" fill="url(#hillFront)"/>
+</svg>

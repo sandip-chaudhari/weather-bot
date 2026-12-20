@@ -10,6 +10,7 @@ from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from weather_bot.chat import Claude, Coordinates, Turn, reply
@@ -42,6 +43,7 @@ def create_app(
     *, claude: Claude, weather: OpenMeteo, now: Callable[[], datetime] = laptop_now
 ) -> FastAPI:
     app = FastAPI(title="weather-bot")
+    app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
     @app.get("/")
     async def page() -> FileResponse:
