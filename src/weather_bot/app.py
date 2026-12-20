@@ -19,7 +19,7 @@ class Coordinates(BaseModel):
 
 
 class ChatRequest(BaseModel):
-    messages: list[Turn]
+    turns: list[Turn]
     coords: Coordinates | None = None
 
 
@@ -37,7 +37,7 @@ def create_app(*, claude: Claude) -> FastAPI:
     @app.post("/chat")
     async def chat(request: ChatRequest) -> StreamingResponse:
         async def events() -> AsyncIterator[str]:
-            async for text in reply(claude, request.messages):
+            async for text in reply(claude, request.turns):
                 yield sse("delta", {"text": text})
             yield sse("done", {})
 

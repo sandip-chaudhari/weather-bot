@@ -69,7 +69,7 @@
       const response = await fetch("/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messages: [{ role: "member", text }] }),
+        body: JSON.stringify({ turns: [{ role: "member", text }] }),
       });
       await readEvents(response, (name, data) => {
         if (name === "delta") answer.textContent += data.text;

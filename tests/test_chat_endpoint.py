@@ -21,7 +21,7 @@ def test_member_question_streams_back_as_text_deltas_then_done() -> None:
 
     response = client.post(
         "/chat",
-        json={"messages": [{"role": "member", "text": "Will it rain tomorrow?"}]},
+        json={"turns": [{"role": "member", "text": "Will it rain tomorrow?"}]},
     )
 
     assert response.status_code == 200
@@ -30,5 +30,24 @@ def test_member_question_streams_back_as_text_deltas_then_done() -> None:
         ("delta", {"text": "Light rain "}),
         ("delta", {"text": "is likely "}),
         ("delta", {"text": "tomorrow."}),
+        ("done", {}),
+    ]
+
+
+def test_chat_accepts_browser_coordinates_with_a_question() -> None:
+    claude = ScriptedClaude(["Sunny all day."])
+    client = TestClient(create_app(claude=claude))
+
+    response = client.post(
+        "/chat",
+        json={
+            "turns": [{"role": "member", "text": "Will it rain today?"}],
+            "coords": {"lat": 18.52, "lon": 73.86},
+        },
+    )
+
+    assert response.status_code == 200
+    assert read_events(response.text) == [
+        ("delta", {"text": "Sunny all day."}),
         ("done", {}),
     ]
