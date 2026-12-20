@@ -8,8 +8,9 @@ from collections.abc import Iterator
 import pytest
 import uvicorn
 
-from tests.fakes import ScriptedClaude
+from tests.fakes import FakeOpenMeteo, ScriptedClaude
 from weather_bot.app import create_app
+from weather_bot.weather import OpenMeteo
 
 
 def _free_port() -> int:
@@ -28,7 +29,9 @@ def claude() -> ScriptedClaude:
 def app_url(claude: ScriptedClaude) -> Iterator[str]:
     port = _free_port()
     server = uvicorn.Server(
-        uvicorn.Config(create_app(claude=claude), host="127.0.0.1", port=port, log_level="warning")
+        uvicorn.Config(
+            create_app(claude=claude, weather=OpenMeteo(FakeOpenMeteo().client())),
+            host="127.0.0.1", port=port, log_level="warning")
     )
     thread = threading.Thread(target=server.run, daemon=True)
     thread.start()

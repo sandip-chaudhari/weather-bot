@@ -5,7 +5,7 @@ A chat page where a small group asks weather questions in plain words and Claude
 ## Set up
 
 1. **Cap the spend first.** In the Anthropic Console, set a monthly spend limit for the organization the API key belongs to. Nothing else in weather-bot limits spending.
-2. Copy `.env.example` to `.env` and set `ANTHROPIC_API_KEY`. Optionally set `WEATHER_BOT_MODEL` to `claude-sonnet-5-5`; the default is `claude-haiku-5-5`.
+2. Copy `.env.example` to `.env` and set `ANTHROPIC_API_KEY`. Optionally set `WEATHER_BOT_MODEL` to `claude-sonnet-5-5`; the default is `claude-haiku-5-5`. Set `TZ` to the laptop's time zone (for example `Asia/Kolkata`) so "today" and "tomorrow" mean the right days; inside Docker the clock is otherwise UTC.
 
 ## Run
 
@@ -32,4 +32,4 @@ uv run pytest                        # endpoint and browser tests
 uv run mypy                          # typecheck
 ```
 
-The tests never call Claude: a scripted fake stands in for it.
+The tests never call Claude or Open-Meteo: a scripted fake Claude and fake Open-Meteo responses stand in for them.

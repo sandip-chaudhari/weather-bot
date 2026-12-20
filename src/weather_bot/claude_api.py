@@ -3,33 +3,29 @@
 from collections.abc import AsyncIterator
 
 import anthropic
-from anthropic.types import MessageParam
-
-from weather_bot.chat import Turn
+from anthropic.types import Message, MessageParam, ToolParam
 
 DEFAULT_MODEL = "claude-haiku-5-5"
 MAX_TOKENS = 16000
 
 
-def _to_message(turn: Turn) -> MessageParam:
-    if turn.role == "member":
-        return {"role": "user", "content": turn.text}
-    return {"role": "assistant", "content": turn.text}
-
-
 class ClaudeAPI:
-    """Streams Claude's reply text using the Anthropic SDK."""
+    """Streams one Claude response using the Anthropic SDK: text deltas, then the whole Message."""
 
     def __init__(self, client: anthropic.AsyncAnthropic, model: str = DEFAULT_MODEL) -> None:
         self._client = client
         self._model = model
 
-    async def stream_text(self, *, system: str, turns: list[Turn]) -> AsyncIterator[str]:
+    async def stream(
+        self, *, system: str, messages: list[MessageParam], tools: list[ToolParam]
+    ) -> AsyncIterator[str | Message]:
         async with self._client.messages.stream(
             model=self._model,
             max_tokens=MAX_TOKENS,
             system=system,
-            messages=[_to_message(turn) for turn in turns],
+            messages=messages,
+            tools=tools,
         ) as stream:
             async for text in stream.text_stream:
                 yield text
+            yield await stream.get_final_message()
