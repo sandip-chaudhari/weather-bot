@@ -1,0 +1,8 @@
+services:
+  weather-bot:
+    build: .
+    env_file: .env
+    ports:
+      # Bound to the laptop only: see docs/adr/0001-localhost-only-no-auth.md
+      - "127.0.0.1:8000:8000"
+    restart: unless-stopped

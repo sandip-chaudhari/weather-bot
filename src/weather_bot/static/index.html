@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>weather-bot</title>
+  <style>
+    body { font: 16px/1.5 system-ui, sans-serif; max-width: 40rem; margin: 2rem auto; padding: 0 1rem; }
+    #chat { list-style: none; padding: 0; }
+    #chat li { margin: 0.5rem 0; padding: 0.5rem 0.75rem; border-radius: 0.5rem; white-space: pre-wrap; }
+    #chat li.member { background: #e8f0fe; margin-left: 3rem; }
+    #chat li.bot { background: #f1f3f4; margin-right: 3rem; }
+    form { display: flex; gap: 0.5rem; }
+    input { flex: 1; font: inherit; padding: 0.5rem; }
+    button { font: inherit; padding: 0.5rem 1rem; }
+  </style>
+</head>
+<body>
+  <h1>weather-bot</h1>
+  <ul id="chat" aria-live="polite"></ul>
+  <form id="ask">
+    <label for="question" hidden>Your question</label>
+    <input id="question" name="question" autocomplete="off" required
+           placeholder="Will it rain tomorrow?" aria-label="Your question">
+    <button type="submit">Send</button>
+  </form>
+
+  <script>
+    const chat = document.getElementById("chat");
+    const form = document.getElementById("ask");
+    const input = document.getElementById("question");
+
+    function addTurn(role, text) {
+      const li = document.createElement("li");
+      li.className = role;
+      li.textContent = text;
+      chat.appendChild(li);
+      return li;
+    }
+
+    // Reads an SSE stream from a fetch response, calling onEvent(name, data) per event.
+    async function readEvents(response, onEvent) {
+      const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+      let buffer = "";
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) return;
+        buffer += value;
+        let end;
+        while ((end = buffer.indexOf("\n\n")) !== -1) {
+          const block = buffer.slice(0, end);
+          buffer = buffer.slice(end + 2);
+          const fields = Object.fromEntries(
+            block.split("\n").map((line) => [line.slice(0, line.indexOf(": ")), line.slice(line.indexOf(": ") + 2)])
+          );
+          onEvent(fields.event, JSON.parse(fields.data));
+        }
+      }
+    }
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const text = input.value.trim();
+      if (!text) return;
+      input.value = "";
+      addTurn("member", text);
+      const answer = addTurn("bot", "");
+
+      const response = await fetch("/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ messages: [{ role: "member", text }] }),
+      });
+      await readEvents(response, (name, data) => {
+        if (name === "delta") answer.textContent += data.text;
+      });
+    });
+  </script>
+</body>
+</html>
