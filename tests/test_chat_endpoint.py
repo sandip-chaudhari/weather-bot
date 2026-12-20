@@ -34,8 +34,13 @@ def make_client(
     )
 
 
-def ask(client: TestClient, question: str) -> list[tuple[str, object]]:
-    response = client.post("/chat", json={"turns": [{"role": "member", "text": question}]})
+def ask(
+    client: TestClient, question: str, coords: dict[str, float] | None = None
+) -> list[tuple[str, object]]:
+    body: dict[str, object] = {"turns": [{"role": "member", "text": question}]}
+    if coords is not None:
+        body["coords"] = coords
+    response = client.post("/chat", json=body)
     assert response.status_code == 200
     return read_events(response.text)
 
@@ -61,21 +66,32 @@ def test_member_question_streams_back_as_text_deltas_then_done() -> None:
 
 def test_chat_accepts_browser_coordinates_with_a_question() -> None:
     claude = ScriptedClaude(["Sunny all day."])
-    client = make_client(claude)
 
-    response = client.post(
-        "/chat",
-        json={
-            "turns": [{"role": "member", "text": "Will it rain today?"}],
-            "coords": {"lat": 18.52, "lon": 73.86},
-        },
-    )
+    events = ask(make_client(claude), "Will it rain today?", {"lat": 18.52, "lon": 73.86})
 
-    assert response.status_code == 200
-    assert read_events(response.text) == [
+    assert events == [
         ("delta", {"text": "Sunny all day."}),
         ("done", {}),
     ]
+
+
+def test_browser_coordinates_reach_claudes_context() -> None:
+    claude = ScriptedClaude(["Sunny all day."])
+
+    ask(make_client(claude), "Will it rain today?", {"lat": 18.52, "lon": 73.86})
+
+    system = claude.requests[0].system
+    assert "latitude 18.52, longitude 73.86" in system
+    assert "not available" not in system
+
+
+def test_system_prompt_says_when_browser_coordinates_are_not_available() -> None:
+    claude = ScriptedClaude(["Which place should I check?"])
+
+    ask(make_client(claude), "Will it rain today?")
+
+    system = claude.requests[0].system
+    assert "browser's location is not available" in system
 
 
 def test_place_found_by_find_a_place_goes_back_to_claude() -> None:

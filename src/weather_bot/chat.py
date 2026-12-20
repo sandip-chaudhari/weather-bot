@@ -24,11 +24,24 @@ about the weather in plain language, using the Open-Meteo forecast.
 It is now {now} in the laptop's time zone, {time_zone}. Read "today", "tomorrow", \
 "Saturday" and the like from that date.
 
+{browser_location}
+
+Which Place a question is about, in this order:
+1. A Place named in the question.
+2. Otherwise, the Place the Chat was last about, named earlier by the Member or \
+given in answer to "where?".
+3. Otherwise, the browser's location, if it is available.
+4. Otherwise, ask the Member in one short sentence where they are (for example \
+"Which place should I check?"), and call no tools until they say.
+
 How to answer:
-- Look up the Place with find_place, then its weather with get_forecast. Never guess \
+- Look up a named Place with find_place, then its weather with get_forecast. For \
+the browser's location, call get_forecast with its coordinates directly, and say \
+the answer is for "where you are" (the forecast's time zone tells you roughly \
+where that is). Never guess \
 or answer from memory: every figure you give must come from get_forecast. The \
 forecast's times are local to the Place.
-- Name the Place you looked up with its region or country (for example "Pune, \
+- Name a Place you looked up with its region or country (for example "Pune, \
 Maharashtra, India"), so the Member can tell if you found the wrong one. When a \
 name fits several places, use the top match and say which one it is.
 - If find_place finds nothing, say so and ask the Member to check the spelling or \
@@ -50,6 +63,13 @@ Keep answers short: a sentence or two, unless the Member asks for more. Write pl
 text, without Markdown headings, tables or bold.
 """
 
+BROWSER_LOCATION = """\
+The Member's browser shares its location: latitude {lat}, longitude {lon}."""
+
+NO_BROWSER_LOCATION = """\
+The browser's location is not available: the Member denied it or the browser \
+could not find it."""
+
 # A guard against a runaway loop: a weather answer needs two or three rounds.
 MAX_TOOL_ROUNDS = 8
 
@@ -59,6 +79,13 @@ class Turn(BaseModel):
 
     role: Literal["member", "bot"]
     text: str
+
+
+class Coordinates(BaseModel):
+    """Where the Member's browser says it is."""
+
+    lat: float
+    lon: float
 
 
 class Claude(Protocol):
@@ -135,9 +162,16 @@ def _day(moment: datetime) -> str:
     return f"{moment:%A} {moment.day} {moment:%B %Y}"
 
 
-def system_prompt(now: datetime) -> str:
-    """weather-bot's instructions to Claude, for a Chat taking place at `now`."""
+def system_prompt(now: datetime, coords: Coordinates | None) -> str:
+    """weather-bot's instructions to Claude, for a Chat taking place at `now`.
+
+    `coords` is the browser's location, or None when the browser didn't share it.
+    """
+    browser_location = (
+        BROWSER_LOCATION.format(lat=coords.lat, lon=coords.lon) if coords else NO_BROWSER_LOCATION
+    )
     return SYSTEM_PROMPT.format(
+        browser_location=browser_location,
         now=f"{_day(now)}, {now:%H:%M}",
         time_zone=_time_zone(now),
         window_end=_day(now + timedelta(days=FORECAST_DAYS - 1)),
@@ -173,14 +207,18 @@ async def _run_tool(weather: OpenMeteo, call: ToolUseBlock) -> ToolResultBlockPa
 
 
 async def reply(
-    claude: Claude, weather: OpenMeteo, turns: list[Turn], now: datetime
+    claude: Claude,
+    weather: OpenMeteo,
+    turns: list[Turn],
+    now: datetime,
+    coords: Coordinates | None,
 ) -> AsyncIterator[str]:
     """Stream weather-bot's reply to the latest Member turn in a Chat.
 
     Claude calls the weather tools as many times as it needs; only its answer text
     reaches the stream, never the tool calls or their results.
     """
-    system = system_prompt(now)
+    system = system_prompt(now, coords)
     messages = [_to_message(turn) for turn in turns]
     for _ in range(MAX_TOOL_ROUNDS):
         message: Message | None = None

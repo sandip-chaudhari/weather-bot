@@ -11,15 +11,10 @@ from fastapi import FastAPI
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel
 
-from weather_bot.chat import Claude, Turn, reply
+from weather_bot.chat import Claude, Coordinates, Turn, reply
 from weather_bot.weather import OpenMeteo
 
 STATIC_DIR = Path(__file__).parent / "static"
-
-
-class Coordinates(BaseModel):
-    lat: float
-    lon: float
 
 
 class ChatRequest(BaseModel):
@@ -49,7 +44,7 @@ def create_app(
     @app.post("/chat")
     async def chat(request: ChatRequest) -> StreamingResponse:
         async def events() -> AsyncIterator[str]:
-            async for text in reply(claude, weather, request.turns, now()):
+            async for text in reply(claude, weather, request.turns, now(), request.coords):
                 yield sse("delta", {"text": text})
             yield sse("done", {})
 

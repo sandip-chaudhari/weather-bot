@@ -33,6 +33,29 @@
     // The Chat's turns live only in this page, so a refresh starts a new Chat.
     const turns = [];
 
+    const LOCATION_TIMEOUT_MS = 10000; // how long the browser may take to find itself
+    const LOCATION_MAX_AGE_MS = 10 * 60 * 1000; // a fix this recent is good enough
+    const PERMISSION_GRACE_MS = 3000; // how long a question waits on the permission prompt
+
+    // Ask the browser where it is once, on load. Resolves to { lat, lon }, or null
+    // when the Member denies it or the browser can't tell.
+    const locationOnLoad = new Promise((resolve) => {
+      if (!navigator.geolocation) return resolve(null);
+      navigator.geolocation.getCurrentPosition(
+        ({ coords }) => resolve({ lat: coords.latitude, lon: coords.longitude }),
+        () => resolve(null),
+        { timeout: LOCATION_TIMEOUT_MS, maximumAge: LOCATION_MAX_AGE_MS },
+      );
+    });
+
+    // The browser's location, waiting a little for it if the Member hasn't yet
+    // answered the permission prompt, so a question is never stuck behind it.
+    // A question asked before the Member allows location goes without it; later ones carry it.
+    function browserLocation() {
+      const giveUp = new Promise((resolve) => setTimeout(() => resolve(null), PERMISSION_GRACE_MS));
+      return Promise.race([locationOnLoad, giveUp]);
+    }
+
     function addTurn(role, text) {
       const li = document.createElement("li");
       li.className = role;
@@ -73,10 +96,11 @@
       // One question at a time: Send stays disabled until the reply has finished streaming.
       send.disabled = true;
       try {
+        const coords = await browserLocation();
         const response = await fetch("/chat", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ turns: [...turns, question] }),
+          body: JSON.stringify({ turns: [...turns, question], ...(coords && { coords }) }),
         });
         let finished = false;
         await readEvents(response, (name, data) => {
