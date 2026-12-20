@@ -19,9 +19,11 @@ Without Docker:
 
 ```sh
 uv sync
-set -a; source .env; set +a
-uv run uvicorn weather_bot.main:app --host 127.0.0.1 --port 8000
+bin/start          # starts in the background; run it again to restart
+bin/start --stop   # stops it
 ```
+
+The log is in `.run/weather-bot.log`.
 
 ## Test
 
