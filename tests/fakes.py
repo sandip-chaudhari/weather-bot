@@ -16,6 +16,7 @@ from anthropic.types import (
     StopReason,
     TextBlock,
     ToolParam,
+    ToolResultBlockParam,
     ToolUseBlock,
     Usage,
 )
@@ -39,13 +40,20 @@ class ClaudeRequest:
     messages: list[MessageParam]
     tools: list[ToolParam]
 
-    def tool_results(self) -> list[Any]:
-        """The decoded tool results in the last message, in order."""
+    def tool_result_blocks(self) -> list[ToolResultBlockParam]:
+        """The tool result blocks in the last message, in order."""
         content = self.messages[-1]["content"]
         assert not isinstance(content, str), "last message holds no tool results"
-        results = []
+        blocks: list[ToolResultBlockParam] = []
         for block in content:
             assert isinstance(block, dict) and block["type"] == "tool_result"
+            blocks.append(block)
+        return blocks
+
+    def tool_results(self) -> list[Any]:
+        """The decoded tool results in the last message, in order."""
+        results = []
+        for block in self.tool_result_blocks():
             text = block.get("content")
             assert isinstance(text, str)
             results.append(json.loads(text))
@@ -81,6 +89,7 @@ class ScriptedClaude:
 
     Every request is recorded in `requests`, so tests can see what reached Claude.
     While `paused` is set, the reply stops after its first chunk until `resume()`.
+    Set `error` to make the reply raise it after its chunks, as a failing Claude API would.
     """
 
     def __init__(
@@ -93,6 +102,7 @@ class ScriptedClaude:
         self.tool_rounds = [list(calls) for calls in tool_rounds]
         self.requests: list[ClaudeRequest] = []
         self.paused = False
+        self.error: Exception | None = None
         self._resumed = threading.Event()
 
     def resume(self) -> None:
@@ -121,6 +131,8 @@ class ScriptedClaude:
                 # The app may run on another thread's event loop, so wait without blocking it.
                 await asyncio.to_thread(self._resumed.wait, 10)
             yield chunk
+        if self.error is not None:
+            raise self.error
         yield _message([TextBlock(type="text", text="".join(self.chunks))], "end_turn")
 
 
@@ -156,17 +168,24 @@ class FakeOpenMeteo:
     """Answers Open-Meteo geocoding and forecast requests from fixed data.
 
     Every request is recorded in `requests`, so tests can see what reached Open-Meteo.
+    Set `down` to make Open-Meteo unreachable, or `status` to make it answer with an error.
     """
 
     places: Mapping[str, dict[str, object]] = field(default_factory=dict)
     forecast: dict[str, object] = field(default_factory=lambda: dict(PUNE_FORECAST))
     requests: list[httpx.Request] = field(default_factory=list)
+    down: bool = False
+    status: int = 200
 
     def client(self) -> httpx.AsyncClient:
         return httpx.AsyncClient(transport=httpx.MockTransport(self._handle))
 
     def _handle(self, request: httpx.Request) -> httpx.Response:
         self.requests.append(request)
+        if self.down:
+            raise httpx.ConnectError("Open-Meteo is unreachable", request=request)
+        if self.status != 200:
+            return httpx.Response(self.status, json={"error": True, "reason": "Server error"})
         if request.url.copy_with(query=None) == GEOCODING_URL:
             place = self.places.get(request.url.params["name"])
             # Open-Meteo leaves out "results" entirely when nothing matches.

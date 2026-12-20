@@ -6,6 +6,7 @@ from collections.abc import AsyncIterator
 from datetime import datetime, timedelta
 from typing import Any, Literal, Protocol
 
+import httpx
 from anthropic.types import (
     Message,
     MessageParam,
@@ -44,6 +45,8 @@ forecast's times are local to the Place.
 - Name a Place you looked up with its region or country (for example "Pune, \
 Maharashtra, India"), so the Member can tell if you found the wrong one. When a \
 name fits several places, use the top match and say which one it is.
+- If a tool returns an error, tell the Member you couldn't get the weather right \
+now and they can try again later. Don't guess or answer from memory.
 - If find_place finds nothing, say so and ask the Member to check the spelling or \
 name a nearby town.
 - Use imperial units (°F, mph, inches) unless the Member asks for others; then call \
@@ -69,6 +72,9 @@ The Member's browser shares its location: latitude {lat}, longitude {lon}."""
 NO_BROWSER_LOCATION = """\
 The browser's location is not available: the Member denied it or the browser \
 could not find it."""
+
+# The tool result when Open-Meteo can't be reached or answers with an error.
+WEATHER_UNAVAILABLE = "Open-Meteo is unavailable right now, so I couldn't get the weather."
 
 # A guard against a runaway loop: a weather answer needs two or three rounds.
 MAX_TOOL_ROUNDS = 8
@@ -198,6 +204,8 @@ async def _run_tool(weather: OpenMeteo, call: ToolUseBlock) -> ToolResultBlockPa
             result, is_error = {"error": f"Unknown tool {call.name!r}."}, True
     except ValidationError as error:
         result, is_error = {"error": f"Invalid input: {error}"}, True
+    except httpx.HTTPError:
+        result, is_error = {"error": WEATHER_UNAVAILABLE}, True
     return {
         "type": "tool_result",
         "tool_use_id": call.id,

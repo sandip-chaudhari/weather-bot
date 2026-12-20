@@ -4,6 +4,7 @@ from playwright.sync_api import Geolocation, Page, expect
 from pytest_playwright import CreateContextCallback
 
 from tests.fakes import ScriptedClaude
+from weather_bot.app import REPLY_FAILED
 
 
 def ask(page: Page, question: str, answer: str) -> None:
@@ -106,3 +107,23 @@ def test_question_carries_no_location_when_denied(
 
     assert "coords" not in body
     assert "browser's location is not available" in claude.requests[-1].system
+
+
+def test_failed_reply_shows_the_error_and_send_works_again(
+    page: Page, app_url: str, claude: ScriptedClaude
+) -> None:
+    claude.error = RuntimeError("Claude API is down")
+    send = page.get_by_role("button", name="Send")
+
+    page.goto(app_url)
+    page.get_by_label("Your question").fill("Will it rain tomorrow?")
+    send.click()
+
+    expect(page.get_by_text(REPLY_FAILED, exact=True)).to_be_visible()
+    expect(send).to_be_enabled()
+
+    claude.error = None
+    claude.chunks = ["Light rain is likely tomorrow."]
+    ask(page, "Will it rain tomorrow?", "Light rain is likely tomorrow.")
+    # The failed question never joined the Chat.
+    assert claude.requests[-1].messages == [{"role": "user", "content": "Will it rain tomorrow?"}]

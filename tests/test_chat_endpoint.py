@@ -1,7 +1,10 @@
 import json
 from datetime import datetime
+from typing import Any
 from zoneinfo import ZoneInfo
 
+import anthropic
+import httpx2
 import pytest
 
 from fastapi.testclient import TestClient
@@ -220,3 +223,54 @@ def test_earlier_turns_in_the_chat_reach_claude_in_order() -> None:
         {"role": "assistant", "content": "No rain in Pune, Maharashtra, India on Saturday."},
         {"role": "user", "content": "And Sunday?"},
     ]
+
+
+FIND_PUNE = ToolCall("find_place", {"name": "Pune"})
+GET_PUNE_FORECAST = ToolCall(
+    "get_forecast", {"latitude": 18.52, "longitude": 73.86, "units": "imperial"}
+)
+
+
+@pytest.mark.parametrize("call", [FIND_PUNE, GET_PUNE_FORECAST], ids=["find_place", "get_forecast"])
+@pytest.mark.parametrize(
+    "failure", [{"down": True}, {"status": 503}], ids=["unreachable", "error-status"]
+)
+def test_open_meteo_failure_reaches_claude_as_an_error_tool_result(
+    call: ToolCall, failure: dict[str, Any]
+) -> None:
+    claude = ScriptedClaude(["I couldn't get the weather."], tool_rounds=[[call]])
+    open_meteo = FakeOpenMeteo(places={"Pune": PUNE}, **failure)
+
+    events = ask(make_client(claude, open_meteo), "Will it rain in Pune?")
+
+    [block] = claude.requests[1].tool_result_blocks()
+    assert block.get("is_error") is True
+    [result] = claude.requests[1].tool_results()
+    assert "couldn't get the weather" in result["error"]
+    assert events == [("delta", {"text": "I couldn't get the weather."}), ("done", {})]
+
+
+def claude_api_down() -> anthropic.APIConnectionError:
+    return anthropic.APIConnectionError(
+        request=httpx2.Request("POST", "https://api.anthropic.com/v1/messages")
+    )
+
+
+def test_claude_failure_ends_the_stream_with_an_error_event() -> None:
+    claude = ScriptedClaude()
+    claude.error = claude_api_down()
+
+    events = ask(make_client(claude), "Will it rain tomorrow?")
+
+    [(name, data)] = events
+    assert name == "error"
+    assert isinstance(data, dict) and "try again" in data["message"]
+
+
+def test_claude_failure_mid_answer_ends_the_stream_with_an_error_event() -> None:
+    claude = ScriptedClaude(["Light rain "])
+    claude.error = claude_api_down()
+
+    events = ask(make_client(claude), "Will it rain tomorrow?")
+
+    assert [name for name, _ in events] == ["delta", "error"]

@@ -1,6 +1,7 @@
 """HTTP surface: serves the page and the streaming chat endpoint."""
 
 import json
+import logging
 import os
 from collections.abc import AsyncIterator, Callable
 from datetime import datetime
@@ -15,6 +16,11 @@ from weather_bot.chat import Claude, Coordinates, Turn, reply
 from weather_bot.weather import OpenMeteo
 
 STATIC_DIR = Path(__file__).parent / "static"
+
+# What the Member sees when a reply fails partway, e.g. when the Claude API is down.
+REPLY_FAILED = "Sorry, something went wrong and I couldn't answer. Please try again."
+
+logger = logging.getLogger(__name__)
 
 
 class ChatRequest(BaseModel):
@@ -44,8 +50,14 @@ def create_app(
     @app.post("/chat")
     async def chat(request: ChatRequest) -> StreamingResponse:
         async def events() -> AsyncIterator[str]:
-            async for text in reply(claude, weather, request.turns, now(), request.coords):
-                yield sse("delta", {"text": text})
+            try:
+                async for text in reply(claude, weather, request.turns, now(), request.coords):
+                    yield sse("delta", {"text": text})
+            except Exception:
+                # The stream has started, so the failure can only reach the Member as an event.
+                logger.exception("Reply failed")
+                yield sse("error", {"message": REPLY_FAILED})
+                return
             yield sse("done", {})
 
         return StreamingResponse(events(), media_type="text/event-stream")
